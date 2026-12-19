@@ -406,8 +406,25 @@ class BaseClient:
             # URL('https://www.example.com/subpath/')
             # >>> client.build_request("GET", "/path").url
             # URL('https://www.example.com/subpath/path')
+            ref = merge_url._uri_reference
+            # An empty reference is the base URL itself, fragment included.
+            # RFC 3986 §5.2. Anything else replaces the base fragment, and a
+            # missing fragment does not inherit it.
+            if (
+                ref.scheme == ""
+                and ref.userinfo == ""
+                and ref.host == ""
+                and ref.port is None
+                and ref.path == ""
+                and ref.query is None
+                and ref.fragment is None
+            ):
+                return self.base_url
+
             merge_raw_path = self.base_url.raw_path + merge_url.raw_path.lstrip(b"/")
-            return self.base_url.copy_with(raw_path=merge_raw_path)
+            return self.base_url.copy_with(
+                raw_path=merge_raw_path, fragment=ref.fragment
+            )
         return merge_url
 
     def _merge_cookies(self, cookies: CookieTypes | None = None) -> CookieTypes | None:
