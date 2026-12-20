@@ -226,6 +226,35 @@ def test_fragment_redirect():
     assert len(response.history) == 1
 
 
+def test_fragment_redirect_with_base_url():
+    """
+    A fragment on a relative URL must survive base_url merging, so a redirect
+    that omits its own fragment still keeps it (RFC 7231 §7.1.2).
+    """
+    client = httpx.Client(
+        transport=httpx.MockTransport(redirects),
+        base_url="https://example.org/",
+    )
+    response = client.get("relative_redirect#fragment", follow_redirects=True)
+    assert response.status_code == httpx.codes.OK
+    assert response.history[0].url == "https://example.org/relative_redirect#fragment"
+    assert response.url == "https://example.org/#fragment"
+
+
+def test_base_url_fragment_not_applied_to_relative_redirect():
+    """
+    The fragment on base_url belongs to the base, not to a different relative
+    request. A redirect must not pick it up.
+    """
+    client = httpx.Client(
+        transport=httpx.MockTransport(redirects),
+        base_url="https://example.org/#readme",
+    )
+    response = client.get("relative_redirect", follow_redirects=True)
+    assert response.history[0].url == "https://example.org/relative_redirect"
+    assert response.url == "https://example.org/"
+
+
 def test_multiple_redirects():
     client = httpx.Client(transport=httpx.MockTransport(redirects))
     response = client.get(

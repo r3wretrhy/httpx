@@ -229,6 +229,43 @@ def test_merge_relative_url_with_encoded_slashes():
     assert request.url == "https://www.example.com/base%2Fpath/testing"
 
 
+def test_merge_relative_url_fragment():
+    """
+    A relative request URL keeps its own fragment, and does not inherit one
+    from base_url. An empty reference still resolves to the base URL.
+    """
+    client = httpx.Client(base_url="https://www.example.com/some/path")
+    request = client.build_request("GET", "testing#section")
+    assert request.url == "https://www.example.com/some/path/testing#section"
+
+    request = client.build_request("GET", "/testing#section")
+    assert request.url == "https://www.example.com/some/path/testing#section"
+
+    request = client.build_request("GET", "testing?q=1#section")
+    assert request.url == "https://www.example.com/some/path/testing?q=1#section"
+
+    request = client.build_request("GET", "../other#section")
+    assert request.url == "https://www.example.com/some/other#section"
+
+    # An empty fragment is a fragment, so the URL keeps the trailing '#'.
+    request = client.build_request("GET", "testing#")
+    assert str(request.url) == "https://www.example.com/some/path/testing#"
+
+    client = httpx.Client(base_url="https://www.example.com/some/path#base")
+    request = client.build_request("GET", "testing")
+    assert request.url == "https://www.example.com/some/path/testing"
+
+    request = client.build_request("GET", "testing#other")
+    assert request.url == "https://www.example.com/some/path/testing#other"
+
+    request = client.build_request("GET", "#other")
+    assert request.url == "https://www.example.com/some/path/#other"
+
+    # No reference components at all: the result is the base URL.
+    request = client.build_request("GET", "")
+    assert request.url == "https://www.example.com/some/path/#base"
+
+
 def test_context_managed_transport():
     class Transport(httpx.BaseTransport):
         def __init__(self) -> None:
